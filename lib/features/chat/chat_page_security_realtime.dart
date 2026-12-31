@@ -263,7 +263,10 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               } catch (e) {
                 final msg = e.toString();
                 if (msg.contains('forward secrecy') ||
-                    msg.contains('too old')) {
+                    msg.contains('too old') ||
+                    msg.contains('Generation is too old') ||
+                    msg.contains('signature failed') ||
+                    msg.contains('Verifying the signature failed')) {
                   plaintext =
                       (await _getCachedPlaintext(idStr)) ?? '[старо съобщение]';
                 } else {
@@ -420,7 +423,9 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               final msg = e.toString();
               if (msg.contains('forward secrecy') ||
                   msg.contains('too old') ||
-                  msg.contains('Generation is too old')) {
+                  msg.contains('Generation is too old') ||
+                  msg.contains('signature failed') ||
+                  msg.contains('Verifying the signature failed')) {
                 plaintext =
                     (await _getCachedPlaintext(id)) ?? '[старо съобщение]';
               } else {
@@ -538,7 +543,10 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               }
             } catch (e) {
               final msg = e.toString();
-              if (msg.contains('forward secrecy') || msg.contains('too old')) {
+              if (msg.contains('forward secrecy') ||
+                  msg.contains('too old') ||
+                  msg.contains('signature failed') ||
+                  msg.contains('Verifying the signature failed')) {
                 plaintext =
                     (await _getCachedPlaintext(id)) ?? '[старо съобщение]';
               } else {

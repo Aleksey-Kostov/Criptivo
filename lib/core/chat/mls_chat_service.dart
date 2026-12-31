@@ -206,7 +206,14 @@ class MlsChatService {
     if (myId == null) throw StateError('Не си влязъл.');
 
     await _ensureIdentityLoaded();
-    await MlsService.instance.ensureGroupLoaded(conversationId);
+
+    // Опитай да заредиш групата. Ако не успее — ensureSession ще я създаде/възстанови.
+    try {
+      await MlsService.instance.ensureGroupLoaded(conversationId);
+    } catch (_) {
+      // Group не е заредена — нека ensureSession се погрижи
+    }
+
     final enc = await MlsService.instance.encrypt(
       conversationId: conversationId,
       plaintext: plaintext,
@@ -239,7 +246,7 @@ class MlsChatService {
     return Map<String, dynamic>.from(inserted);
   }
 
-  /// Decrypt един ред. Връща plaintext или null за welcome/commit.
+  /// Decrypt един ред. Връща plaintext или null за welcome/commit / грешка.
   Future<String?> decryptRow(Map<String, dynamic> row) async {
     final type = row['message_type'] as String? ?? 'text';
     final version = row['crypto_version'] as String? ?? 'x25519';
@@ -256,14 +263,37 @@ class MlsChatService {
 
     await _ensureIdentityLoaded();
 
-    final result = await MlsService.instance.process(
-      conversationId: cid,
-      messageB64: row['ciphertext'] as String,
-    );
+    try {
+      // Опитай да заредиш групата, ако не е заредена
+      try {
+        await MlsService.instance.ensureGroupLoaded(cid);
+      } catch (_) {
+        // Игнорираме — process ще хвърли ако няма group
+      }
 
-    if (result is MlsApplicationMessage) {
-      return result.plaintext;
+      final result = await MlsService.instance.process(
+        conversationId: cid,
+        messageB64: row['ciphertext'] as String,
+      );
+
+      if (result is MlsApplicationMessage) {
+        return result.plaintext;
+      }
+      return null;
+    } on MlsServiceException catch (e) {
+      final msg = e.toString();
+      if (msg.contains('forward secrecy') ||
+          msg.contains('too old') ||
+          msg.contains('signature failed') ||
+          msg.contains('Group not found') ||
+          msg.contains('No saved MLS group')) {
+        return null;
+      }
+      debugPrint('decryptRow error: $e');
+      return null;
+    } catch (e) {
+      debugPrint('decryptRow unexpected error: $e');
+      return null;
     }
-    return null;
   }
 }

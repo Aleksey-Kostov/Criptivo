@@ -72,6 +72,9 @@ class _HomePageState extends State<HomePage> {
         return;
       }
 
+      // Изчисти стари MLS control messages (welcome/commit) по-стари от 14 дни
+      ChatService.purgeOldControlMessages();
+
       await _loadConversations();
 
       if (!mounted) return;

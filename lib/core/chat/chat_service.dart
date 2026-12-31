@@ -399,4 +399,23 @@ class ChatService {
       print('purgeExpiredMessages error: $e');
     }
   }
+
+  /// Soft-delete на стари MLS control messages (welcome/commit) по-стари от [olderThanDays] дни.
+  static Future<void> purgeOldControlMessages({int olderThanDays = 14}) async {
+    try {
+      final cutoff = DateTime.now().toUtc().subtract(
+        Duration(days: olderThanDays),
+      );
+
+      await _supabase
+          .from('messages')
+          .update({'is_deleted': true, 'ciphertext': ''})
+          .inFilter('message_type', ['mls_welcome', 'mls_commit'])
+          .lt('created_at', cutoff.toIso8601String())
+          .or('is_deleted.eq.false,is_deleted.is.null');
+    } catch (e) {
+      // ignore: avoid_print
+      print('purgeOldControlMessages error: $e');
+    }
+  }
 }

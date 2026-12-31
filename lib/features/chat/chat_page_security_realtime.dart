@@ -353,7 +353,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
   void _startPollFallback() {
     _pollTimer?.cancel();
 
-    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (!mounted) return;
 
       if (!_loading && !_sending && !_uploadingMedia) {

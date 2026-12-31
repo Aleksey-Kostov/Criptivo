@@ -43,16 +43,27 @@ class MlsChatService {
     }
   }
 
+  /// Безопасно зареждане на group. Ако state-ът е повреден — изчиства го.
+  Future<bool> _tryLoadGroup(String conversationId) async {
+    final existing = await MlsSecureStorage.loadGroupState(conversationId);
+    if (existing == null || existing.isEmpty) return false;
+
+    try {
+      await MlsService.instance.ensureGroupLoaded(conversationId);
+      return true;
+    } catch (e) {
+      debugPrint('Criptivo: group state corrupted, clearing: $e');
+      await MlsSecureStorage.clearGroupState(conversationId);
+      return false;
+    }
+  }
+
   /// Alice: claim KP → createDm → запис welcome като системно съобщение.
   Future<void> ensureMlsSessionAsInitiator({
     required String conversationId,
     required String otherUserId,
   }) async {
-    final existing = await MlsSecureStorage.loadGroupState(conversationId);
-    if (existing != null && existing.isNotEmpty) {
-      await MlsService.instance.ensureGroupLoaded(conversationId);
-      return;
-    }
+    if (await _tryLoadGroup(conversationId)) return;
 
     await _ensureIdentityLoaded();
 
@@ -101,11 +112,7 @@ class MlsChatService {
   Future<void> ensureMlsSessionAsResponder({
     required String conversationId,
   }) async {
-    final existing = await MlsSecureStorage.loadGroupState(conversationId);
-    if (existing != null && existing.isNotEmpty) {
-      await MlsService.instance.ensureGroupLoaded(conversationId);
-      return;
-    }
+    if (await _tryLoadGroup(conversationId)) return;
 
     await _ensureIdentityLoaded();
 
@@ -122,10 +129,15 @@ class MlsChatService {
       throw StateError('Няма MLS Welcome за този разговор.');
     }
 
-    await MlsService.instance.joinDm(
-      conversationId: conversationId,
-      welcomeB64: welcomeRow['ciphertext'] as String,
-    );
+    try {
+      await MlsService.instance.joinDm(
+        conversationId: conversationId,
+        welcomeB64: welcomeRow['ciphertext'] as String,
+      );
+    } catch (e) {
+      debugPrint('Criptivo: joinDm failed: $e');
+      throw StateError('Неуспешно възстановяване на MLS сесията.');
+    }
 
     final commits = await _db
         .from('messages')
@@ -164,12 +176,7 @@ class MlsChatService {
 
     if (conv == null) throw StateError('Разговорът не съществува.');
 
-    final localState = await MlsSecureStorage.loadGroupState(conversationId);
-    if (localState != null && localState.isNotEmpty) {
-      await _ensureIdentityLoaded();
-      await MlsService.instance.ensureGroupLoaded(conversationId);
-      return;
-    }
+    if (await _tryLoadGroup(conversationId)) return;
 
     final welcomeRow = await _db
         .from('messages')

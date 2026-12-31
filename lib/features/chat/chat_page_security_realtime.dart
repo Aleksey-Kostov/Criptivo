@@ -232,9 +232,10 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
             String plaintext;
             final idStr = id.toString();
 
-            // Кеш
-            if (_plaintextCache.containsKey(idStr)) {
-              plaintext = _plaintextCache[idStr]!;
+            // Кеш (памет + диск)
+            final cached = await _getCachedPlaintext(idStr);
+            if (cached != null) {
+              plaintext = cached;
             } else {
               try {
                 await _refreshTheirPublicKey();
@@ -256,14 +257,15 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                   if (_theirPublicKey != theirKey) return;
 
                   if (plaintext.isNotEmpty && !plaintext.startsWith('[')) {
-                    _plaintextCache[idStr] = plaintext;
+                    await _cachePlaintext(idStr, plaintext);
                   }
                 }
               } catch (e) {
                 final msg = e.toString();
                 if (msg.contains('forward secrecy') ||
                     msg.contains('too old')) {
-                  plaintext = _plaintextCache[idStr] ?? '[старо съобщение]';
+                  plaintext =
+                      (await _getCachedPlaintext(idStr)) ?? '[старо съобщение]';
                 } else {
                   plaintext = '[не може да се декриптира]';
                   debugPrint('Realtime decrypt error: $e');
@@ -404,29 +406,31 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
         String plaintext;
 
         // Използвай кеш ако има
-        if (id != null && _plaintextCache.containsKey(id)) {
-          plaintext = _plaintextCache[id]!;
-        } else {
-          try {
-            plaintext = await _decryptRow(row, theirKey);
-            if (id != null &&
-                plaintext.isNotEmpty &&
-                !plaintext.startsWith('[')) {
-              _plaintextCache[id] = plaintext;
-            }
-          } catch (e) {
-            final msg = e.toString();
-            if (msg.contains('forward secrecy') ||
-                msg.contains('too old') ||
-                msg.contains('Generation is too old')) {
-              plaintext =
-                  (id != null ? _plaintextCache[id] : null) ??
-                  '[старо съобщение]';
-            } else {
-              plaintext = '[не може да се декриптира]';
-              debugPrint('Quiet poll decrypt error: $e');
+        if (id != null) {
+          final cached = await _getCachedPlaintext(id);
+          if (cached != null) {
+            plaintext = cached;
+          } else {
+            try {
+              plaintext = await _decryptRow(row, theirKey);
+              if (plaintext.isNotEmpty && !plaintext.startsWith('[')) {
+                await _cachePlaintext(id, plaintext);
+              }
+            } catch (e) {
+              final msg = e.toString();
+              if (msg.contains('forward secrecy') ||
+                  msg.contains('too old') ||
+                  msg.contains('Generation is too old')) {
+                plaintext =
+                    (await _getCachedPlaintext(id)) ?? '[старо съобщение]';
+              } else {
+                plaintext = '[не може да се декриптира]';
+                debugPrint('Quiet poll decrypt error: $e');
+              }
             }
           }
+        } else {
+          plaintext = '[невалидно id]';
         }
 
         decrypted.add(_messageFromPlaintext(row, plaintext, isMe));
@@ -522,27 +526,29 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
         final isMe = row['sender_id'] == myId;
         String plaintext;
 
-        if (id != null && _plaintextCache.containsKey(id)) {
-          plaintext = _plaintextCache[id]!;
-        } else {
-          try {
-            plaintext = await _decryptRow(row, theirKey);
-            if (id != null &&
-                plaintext.isNotEmpty &&
-                !plaintext.startsWith('[')) {
-              _plaintextCache[id] = plaintext;
-            }
-          } catch (e) {
-            final msg = e.toString();
-            if (msg.contains('forward secrecy') || msg.contains('too old')) {
-              plaintext =
-                  (id != null ? _plaintextCache[id] : null) ??
-                  '[старо съобщение]';
-            } else {
-              plaintext = '[не може да се декриптира]';
-              debugPrint('Decrypt error: $e');
+        if (id != null) {
+          final cached = await _getCachedPlaintext(id);
+          if (cached != null) {
+            plaintext = cached;
+          } else {
+            try {
+              plaintext = await _decryptRow(row, theirKey);
+              if (plaintext.isNotEmpty && !plaintext.startsWith('[')) {
+                await _cachePlaintext(id, plaintext);
+              }
+            } catch (e) {
+              final msg = e.toString();
+              if (msg.contains('forward secrecy') || msg.contains('too old')) {
+                plaintext =
+                    (await _getCachedPlaintext(id)) ?? '[старо съобщение]';
+              } else {
+                plaintext = '[не може да се декриптира]';
+                debugPrint('Decrypt error: $e');
+              }
             }
           }
+        } else {
+          plaintext = '[невалидно id]';
         }
 
         decrypted.add(_messageFromPlaintext(row, plaintext, isMe));

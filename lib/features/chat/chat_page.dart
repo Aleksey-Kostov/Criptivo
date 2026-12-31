@@ -13,6 +13,7 @@ import '../../core/auth/auth_service.dart';
 import '../../core/chat/chat_service.dart';
 import '../../core/chat/conversation_preview_store.dart';
 import '../../core/chat/link_preview_service.dart';
+import '../../core/chat/plaintext_cache.dart';
 import '../../core/chat/reaction_service.dart';
 import '../../core/chat/typing_service.dart';
 import '../../core/chat/voice_recorder_service.dart';
@@ -94,8 +95,7 @@ class _ChatPageState extends State<ChatPage> {
   DateTime? _conversationCreatedAt;
   int? _disappearSeconds;
 
-  /// Кеш на декриптирани plaintexts по message id.
-  /// Спира повторна обработка на MLS съобщения (forward secrecy).
+  /// In-memory кеш (за текущата сесия).
   final Map<String, String> _plaintextCache = {};
 
   static const _disappearOptions = <(String, int?)>[
@@ -120,6 +120,31 @@ class _ChatPageState extends State<ChatPage> {
   void _safeSetState(VoidCallback callback) {
     if (!mounted) return;
     setState(callback);
+  }
+
+  /// Записва plaintext в паметта и на диска.
+  Future<void> _cachePlaintext(String messageId, String plaintext) async {
+    _plaintextCache[messageId] = plaintext;
+    await PlaintextCache.instance.set(
+      widget.conversationId,
+      messageId,
+      plaintext,
+    );
+  }
+
+  /// Взима plaintext от паметта или от диска.
+  Future<String?> _getCachedPlaintext(String messageId) async {
+    if (_plaintextCache.containsKey(messageId)) {
+      return _plaintextCache[messageId];
+    }
+    final cached = await PlaintextCache.instance.get(
+      widget.conversationId,
+      messageId,
+    );
+    if (cached != null) {
+      _plaintextCache[messageId] = cached;
+    }
+    return cached;
   }
 
   @override

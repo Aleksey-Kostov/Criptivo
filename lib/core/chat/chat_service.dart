@@ -316,6 +316,7 @@ class ChatService {
 
   /// Decrypt според crypto_version.
   /// За mls_welcome / mls_commit връща null (control messages).
+  /// При forward secrecy грешки връща null вместо да хвърля.
   static Future<String?> decryptMessage({
     required String conversationId,
     required Map<String, dynamic> row,
@@ -329,15 +330,27 @@ class ChatService {
         return null;
       }
 
-      final result = await MlsService.instance.process(
-        conversationId: conversationId,
-        messageB64: row['ciphertext'] as String,
-      );
+      try {
+        final result = await MlsService.instance.process(
+          conversationId: conversationId,
+          messageB64: row['ciphertext'] as String,
+        );
 
-      if (result is MlsApplicationMessage) {
-        return result.plaintext;
+        if (result is MlsApplicationMessage) {
+          return result.plaintext;
+        }
+        return null;
+      } on MlsServiceException catch (e) {
+        final msg = e.toString();
+        // Forward secrecy — съобщението вече е обработено или е твърде старо
+        if (msg.contains('forward secrecy') ||
+            msg.contains('too old') ||
+            msg.contains('Generation is too old') ||
+            msg.contains('secret was deleted')) {
+          return null;
+        }
+        rethrow;
       }
-      return null;
     }
 
     final nonce = row['nonce'] as String? ?? '';

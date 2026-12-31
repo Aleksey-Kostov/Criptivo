@@ -94,6 +94,10 @@ class _ChatPageState extends State<ChatPage> {
   DateTime? _conversationCreatedAt;
   int? _disappearSeconds;
 
+  /// Кеш на декриптирани plaintexts по message id.
+  /// Спира повторна обработка на MLS съобщения (forward secrecy).
+  final Map<String, String> _plaintextCache = {};
+
   static const _disappearOptions = <(String, int?)>[
     ('Изключено', null),
     ('30 секунди', 30),

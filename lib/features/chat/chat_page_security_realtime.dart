@@ -230,29 +230,45 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
             }
 
             String plaintext;
+            final idStr = id.toString();
 
-            try {
-              await _refreshTheirPublicKey();
+            // Кеш
+            if (_plaintextCache.containsKey(idStr)) {
+              plaintext = _plaintextCache[idStr]!;
+            } else {
+              try {
+                await _refreshTheirPublicKey();
 
-              if (!mounted) return;
-
-              final theirKey = _theirPublicKey;
-
-              if (theirKey == null || theirKey.isEmpty) {
-                plaintext = '[липсва ключ]';
-              } else {
-                final p = await ChatService.decryptMessage(
-                  conversationId: widget.conversationId,
-                  row: row,
-                  theirPublicKeyBase64: theirKey,
-                );
-                plaintext = p ?? '';
                 if (!mounted) return;
-                if (_theirPublicKey != theirKey) return;
+
+                final theirKey = _theirPublicKey;
+
+                if (theirKey == null || theirKey.isEmpty) {
+                  plaintext = '[липсва ключ]';
+                } else {
+                  final p = await ChatService.decryptMessage(
+                    conversationId: widget.conversationId,
+                    row: row,
+                    theirPublicKeyBase64: theirKey,
+                  );
+                  plaintext = p ?? '';
+                  if (!mounted) return;
+                  if (_theirPublicKey != theirKey) return;
+
+                  if (plaintext.isNotEmpty && !plaintext.startsWith('[')) {
+                    _plaintextCache[idStr] = plaintext;
+                  }
+                }
+              } catch (e) {
+                final msg = e.toString();
+                if (msg.contains('forward secrecy') ||
+                    msg.contains('too old')) {
+                  plaintext = _plaintextCache[idStr] ?? '[старо съобщение]';
+                } else {
+                  plaintext = '[не може да се декриптира]';
+                  debugPrint('Realtime decrypt error: $e');
+                }
               }
-            } catch (e) {
-              plaintext = '[не може да се декриптира]';
-              debugPrint('Realtime decrypt error: $e');
             }
 
             if (!mounted) return;
@@ -265,7 +281,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
             await _rememberPreview(
               plaintext: plaintext,
               isMe: false,
-              messageId: id.toString(),
+              messageId: idStr,
               createdAt: row['created_at'],
             );
 
@@ -346,7 +362,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
     final type = row['message_type'] as String? ?? 'text';
 
     if (version == 'mls' && (type == 'mls_welcome' || type == 'mls_commit')) {
-      return ''; // skip in UI via caller
+      return '';
     }
 
     final p = await ChatService.decryptMessage(
@@ -375,6 +391,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
       for (final row in rows) {
         if (!mounted) return;
 
+        final id = row['id']?.toString();
         final version = row['crypto_version'] as String? ?? 'x25519';
         final type = row['message_type'] as String? ?? 'text';
 
@@ -386,11 +403,30 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
         final isMe = row['sender_id'] == myId;
         String plaintext;
 
-        try {
-          plaintext = await _decryptRow(row, theirKey);
-        } catch (e) {
-          plaintext = '[не може да се декриптира]';
-          debugPrint('Quiet poll decrypt error: $e');
+        // Използвай кеш ако има
+        if (id != null && _plaintextCache.containsKey(id)) {
+          plaintext = _plaintextCache[id]!;
+        } else {
+          try {
+            plaintext = await _decryptRow(row, theirKey);
+            if (id != null &&
+                plaintext.isNotEmpty &&
+                !plaintext.startsWith('[')) {
+              _plaintextCache[id] = plaintext;
+            }
+          } catch (e) {
+            final msg = e.toString();
+            if (msg.contains('forward secrecy') ||
+                msg.contains('too old') ||
+                msg.contains('Generation is too old')) {
+              plaintext =
+                  (id != null ? _plaintextCache[id] : null) ??
+                  '[старо съобщение]';
+            } else {
+              plaintext = '[не може да се декриптира]';
+              debugPrint('Quiet poll decrypt error: $e');
+            }
+          }
         }
 
         decrypted.add(_messageFromPlaintext(row, plaintext, isMe));
@@ -474,6 +510,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
       for (final row in rows) {
         if (!mounted) return;
 
+        final id = row['id']?.toString();
         final version = row['crypto_version'] as String? ?? 'x25519';
         final type = row['message_type'] as String? ?? 'text';
 
@@ -485,11 +522,27 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
         final isMe = row['sender_id'] == myId;
         String plaintext;
 
-        try {
-          plaintext = await _decryptRow(row, theirKey);
-        } catch (e) {
-          plaintext = '[не може да се декриптира]';
-          debugPrint('Decrypt error: $e');
+        if (id != null && _plaintextCache.containsKey(id)) {
+          plaintext = _plaintextCache[id]!;
+        } else {
+          try {
+            plaintext = await _decryptRow(row, theirKey);
+            if (id != null &&
+                plaintext.isNotEmpty &&
+                !plaintext.startsWith('[')) {
+              _plaintextCache[id] = plaintext;
+            }
+          } catch (e) {
+            final msg = e.toString();
+            if (msg.contains('forward secrecy') || msg.contains('too old')) {
+              plaintext =
+                  (id != null ? _plaintextCache[id] : null) ??
+                  '[старо съобщение]';
+            } else {
+              plaintext = '[не може да се декриптира]';
+              debugPrint('Decrypt error: $e');
+            }
+          }
         }
 
         decrypted.add(_messageFromPlaintext(row, plaintext, isMe));

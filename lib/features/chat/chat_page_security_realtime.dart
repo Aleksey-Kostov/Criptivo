@@ -267,8 +267,8 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                     msg.contains('Generation is too old') ||
                     msg.contains('signature failed') ||
                     msg.contains('Verifying the signature failed')) {
-                  plaintext =
-                      (await _getCachedPlaintext(idStr)) ?? '[старо съобщение]';
+                  plaintext = '[старо съобщение]';
+                  await _cachePlaintext(idStr, plaintext);
                 } else {
                   plaintext = '[не може да се декриптира]';
                   debugPrint('Realtime decrypt error: $e');
@@ -426,8 +426,8 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                   msg.contains('Generation is too old') ||
                   msg.contains('signature failed') ||
                   msg.contains('Verifying the signature failed')) {
-                plaintext =
-                    (await _getCachedPlaintext(id)) ?? '[старо съобщение]';
+                plaintext = '[старо съобщение]';
+                await _cachePlaintext(id, plaintext);
               } else {
                 plaintext = '[не може да се декриптира]';
                 debugPrint('Quiet poll decrypt error: $e');
@@ -547,8 +547,8 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                   msg.contains('too old') ||
                   msg.contains('signature failed') ||
                   msg.contains('Verifying the signature failed')) {
-                plaintext =
-                    (await _getCachedPlaintext(id)) ?? '[старо съобщение]';
+                plaintext = '[старо съобщение]';
+                await _cachePlaintext(id, plaintext);
               } else {
                 plaintext = '[не може да се декриптира]';
                 debugPrint('Decrypt error: $e');

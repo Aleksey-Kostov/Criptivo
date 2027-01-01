@@ -277,7 +277,24 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                 }
               } catch (e) {
                 final msg = e.toString();
-                if (msg.contains('forward secrecy') ||
+                if (msg.contains('Message group ID differs')) {
+                  final oid = _otherUserId;
+                  if (oid != null && oid.isNotEmpty) {
+                    try {
+                      await MlsChatService.instance
+                          .recoverFromCorruptedGroupState(
+                            conversationId: widget.conversationId,
+                            otherUserId: oid,
+                          );
+                      plaintext = '[сесията е възстановена — опитай отново]';
+                    } catch (recoveryError) {
+                      debugPrint('Recovery failed: $recoveryError');
+                      plaintext = '[не може да се декриптира]';
+                    }
+                  } else {
+                    plaintext = '[не може да се декриптира]';
+                  }
+                } else if (msg.contains('forward secrecy') ||
                     msg.contains('too old') ||
                     msg.contains('Generation is too old') ||
                     msg.contains('signature failed') ||
@@ -436,7 +453,24 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               }
             } catch (e) {
               final msg = e.toString();
-              if (msg.contains('forward secrecy') ||
+              if (msg.contains('Message group ID differs')) {
+                final oid = _otherUserId;
+                if (oid != null && oid.isNotEmpty) {
+                  try {
+                    await MlsChatService.instance
+                        .recoverFromCorruptedGroupState(
+                          conversationId: widget.conversationId,
+                          otherUserId: oid,
+                        );
+                    plaintext = '[сесията е възстановена]';
+                  } catch (recoveryError) {
+                    debugPrint('Quiet recovery failed: $recoveryError');
+                    plaintext = '[не може да се декриптира]';
+                  }
+                } else {
+                  plaintext = '[не може да се декриптира]';
+                }
+              } else if (msg.contains('forward secrecy') ||
                   msg.contains('too old') ||
                   msg.contains('Generation is too old') ||
                   msg.contains('signature failed') ||
@@ -558,7 +592,24 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               }
             } catch (e) {
               final msg = e.toString();
-              if (msg.contains('forward secrecy') ||
+              if (msg.contains('Message group ID differs')) {
+                final oid = _otherUserId;
+                if (oid != null && oid.isNotEmpty) {
+                  try {
+                    await MlsChatService.instance
+                        .recoverFromCorruptedGroupState(
+                          conversationId: widget.conversationId,
+                          otherUserId: oid,
+                        );
+                    plaintext = '[сесията е възстановена]';
+                  } catch (recoveryError) {
+                    debugPrint('Load recovery failed: $recoveryError');
+                    plaintext = '[не може да се декриптира]';
+                  }
+                } else {
+                  plaintext = '[не може да се декриптира]';
+                }
+              } else if (msg.contains('forward secrecy') ||
                   msg.contains('too old') ||
                   msg.contains('signature failed') ||
                   msg.contains('Verifying the signature failed')) {

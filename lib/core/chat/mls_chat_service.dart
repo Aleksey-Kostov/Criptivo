@@ -58,6 +58,21 @@ class MlsChatService {
     }
   }
 
+  /// Изчиства повредения group state и се опитва да възстанови сесията.
+  Future<void> recoverFromCorruptedGroupState({
+    required String conversationId,
+    required String otherUserId,
+  }) async {
+    debugPrint(
+      'Criptivo: recovering corrupted group state for $conversationId',
+    );
+    await MlsSecureStorage.clearGroupState(conversationId);
+    await ensureSession(
+      conversationId: conversationId,
+      otherUserId: otherUserId,
+    );
+  }
+
   /// Alice: claim KP → createDm → запис welcome като системно съобщение.
   Future<void> ensureMlsSessionAsInitiator({
     required String conversationId,
@@ -286,7 +301,8 @@ class MlsChatService {
           msg.contains('too old') ||
           msg.contains('signature failed') ||
           msg.contains('Group not found') ||
-          msg.contains('No saved MLS group')) {
+          msg.contains('No saved MLS group') ||
+          msg.contains('Message group ID differs')) {
         return null;
       }
       debugPrint('decryptRow error: $e');

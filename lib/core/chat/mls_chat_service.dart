@@ -118,7 +118,6 @@ class MlsChatService {
     debugPrint('Criptivo: MLS session created $conversationId');
   }
 
-  /// Връща true ако успешно се присъедини, false ако Welcome е невалиден за текущата identity.
   Future<bool> ensureMlsSessionAsResponder({
     required String conversationId,
   }) async {
@@ -201,7 +200,6 @@ class MlsChatService {
     );
     if (joined) return;
 
-    // Welcome липсва или е невалиден за текущата identity → създай нова сесия
     await ensureMlsSessionAsInitiator(
       conversationId: conversationId,
       otherUserId: otherUserId,
@@ -269,6 +267,16 @@ class MlsChatService {
 
     await _ensureIdentityLoaded();
 
+    // Важно: преди decrypt опитай да осигуриш сесията (Welcome + Commits)
+    try {
+      final otherUserId = await _getOtherUserId(cid);
+      if (otherUserId != null) {
+        await ensureSession(conversationId: cid, otherUserId: otherUserId);
+      }
+    } catch (e) {
+      debugPrint('Criptivo: ensureSession before decrypt failed: $e');
+    }
+
     try {
       try {
         await MlsService.instance.ensureGroupLoaded(cid);
@@ -291,7 +299,9 @@ class MlsChatService {
           msg.contains('signature failed') ||
           msg.contains('Group not found') ||
           msg.contains('No saved MLS group') ||
-          msg.contains('Message group ID differs')) {
+          msg.contains('Message group ID differs') ||
+          msg.contains('MAC') ||
+          msg.contains('authentication')) {
         return null;
       }
       debugPrint('decryptRow error: $e');
@@ -300,5 +310,25 @@ class MlsChatService {
       debugPrint('decryptRow unexpected error: $e');
       return null;
     }
+  }
+
+  Future<String?> _getOtherUserId(String conversationId) async {
+    final myId = _myId;
+    if (myId == null) return null;
+
+    final conv = await _db
+        .from('conversations')
+        .select('participant_1, participant_2')
+        .eq('id', conversationId)
+        .maybeSingle();
+
+    if (conv == null) return null;
+
+    final p1 = conv['participant_1'] as String?;
+    final p2 = conv['participant_2'] as String?;
+
+    if (p1 == myId) return p2;
+    if (p2 == myId) return p1;
+    return null;
   }
 }

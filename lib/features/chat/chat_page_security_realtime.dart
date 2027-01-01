@@ -229,6 +229,21 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               }
             }
 
+            // Преди декриптиране на MLS application съобщение осигури сесията
+            if (version == 'mls' && type == 'mls_application') {
+              try {
+                final oid = _otherUserId;
+                if (oid != null && oid.isNotEmpty) {
+                  await MlsChatService.instance.ensureSession(
+                    conversationId: widget.conversationId,
+                    otherUserId: oid,
+                  );
+                }
+              } catch (e) {
+                debugPrint('Failed to ensure session before decrypt: $e');
+              }
+            }
+
             String plaintext;
             final idStr = id.toString();
 

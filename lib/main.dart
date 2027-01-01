@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/crypto/secure_storage_recovery.dart';
 import 'core/supabase_config.dart';
 import 'core/theme/chat_background_style.dart';
 import 'core/theme/criptivo_theme.dart';
@@ -10,6 +11,9 @@ import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Възстанови повредено secure storage (Windows) преди да се ползва
+  await SecureStorageRecovery.tryRecover();
 
   try {
     debugPrint('Criptivo: RustLib.init starting...');

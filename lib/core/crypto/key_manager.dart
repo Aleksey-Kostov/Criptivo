@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'secure_storage_recovery.dart';
+
 /// X25519 ключове — локална криптографска идентичност на устройството.
 ///
 /// Ключовете не се синхронизират автоматично между устройства.
@@ -27,15 +29,27 @@ class KeyManager {
   /// Ако липсва, мигрира старата стойност от SharedPreferences.
   /// При грешка не използва старата стойност като резервен вариант.
   static Future<String?> _read(String key) async {
-    final String? secureValue;
+    String? secureValue;
 
     try {
       secureValue = await _secure.read(key: key);
-    } catch (_) {
-      throw StateError(
-        'Защитеното хранилище е недостъпно. '
-        'Операцията е спряна, за да се запази криптографската идентичност.',
-      );
+    } catch (e) {
+      if (_isCorruptStorageError(e)) {
+        await SecureStorageRecovery.tryRecover();
+        try {
+          secureValue = await _secure.read(key: key);
+        } catch (_) {
+          throw StateError(
+            'Защитеното хранилище е повредено и не можа да се възстанови. '
+            'Рестартирай приложението.',
+          );
+        }
+      } else {
+        throw StateError(
+          'Защитеното хранилище е недостъпно. '
+          'Операцията е спряна, за да се запази криптографската идентичност.',
+        );
+      }
     }
 
     if (secureValue != null && secureValue.isNotEmpty) {
@@ -74,6 +88,13 @@ class KeyManager {
     }
   }
 
+  static bool _isCorruptStorageError(Object e) {
+    final msg = e.toString();
+    return msg.contains('CryptUnprotectData') ||
+        msg.contains('Failure on CryptUnprotectData') ||
+        msg.contains('Delete corrupt file');
+  }
+
   /// Записва ключ само в защитеното хранилище и проверява резултата.
   static Future<void> _write(String key, String value) async {
     try {
@@ -86,7 +107,14 @@ class KeyManager {
       }
 
       await _removeLegacyCopy(key);
-    } catch (_) {
+    } catch (e) {
+      if (_isCorruptStorageError(e)) {
+        await SecureStorageRecovery.tryRecover();
+        throw StateError(
+          'Защитеното хранилище беше възстановено. '
+          'Опитай операцията отново.',
+        );
+      }
       throw StateError(
         'Ключът не беше записан надеждно в защитеното хранилище. '
         'Операцията е спряна.',
@@ -127,9 +155,6 @@ class KeyManager {
   }
 
   /// Проверява дали съществува валидна, пълна двойка X25519 ключове.
-  ///
-  /// Връща false само когато и двата ключа липсват.
-  /// При частична или несъответстваща двойка хвърля StateError.
   static Future<bool> hasKeys() async {
     final priv = await _read(_privateKeyKey);
     final pub = await _read(_publicKeyKey);
@@ -240,8 +265,6 @@ class KeyManager {
 
   /// Запазва валидната идентичност или генерира нова,
   /// само когато и двата ключа липсват.
-  ///
-  /// Не извиквай автоматично при стартиране на приложението.
   static Future<void> ensureKeys() async {
     final exists = await hasKeys();
 
@@ -392,8 +415,6 @@ class KeyManager {
   }
 
   /// Изтрива ключовете.
-  ///
-  /// Използвай само при изрично потвърдено действие на потребителя.
   static Future<void> clearKeys() async {
     await _delete(_privateKeyKey);
     await _delete(_publicKeyKey);
@@ -402,7 +423,6 @@ class KeyManager {
   }
 
   /// DEV/TEST: изтрива локалните ключове и генерира нова двойка.
-  /// Старите E2EE съобщения стават нечетими.
   static Future<void> resetAndGenerateKeys() async {
     await clearKeys();
     await generateAndStoreKeys();

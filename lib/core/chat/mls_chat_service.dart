@@ -118,10 +118,11 @@ class MlsChatService {
     debugPrint('Criptivo: MLS session created $conversationId');
   }
 
-  Future<void> ensureMlsSessionAsResponder({
+  /// Връща true ако успешно се присъедини, false ако Welcome е невалиден за текущата identity.
+  Future<bool> ensureMlsSessionAsResponder({
     required String conversationId,
   }) async {
-    if (await _tryLoadGroup(conversationId)) return;
+    if (await _tryLoadGroup(conversationId)) return true;
 
     await _ensureIdentityLoaded();
 
@@ -135,7 +136,7 @@ class MlsChatService {
         .maybeSingle();
 
     if (welcomeRow == null) {
-      throw StateError('Няма MLS Welcome за този разговор.');
+      return false;
     }
 
     try {
@@ -144,8 +145,16 @@ class MlsChatService {
         welcomeB64: welcomeRow['ciphertext'] as String,
       );
     } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('No matching key package') ||
+          msg.contains('StagedWelcome')) {
+        debugPrint(
+          'Criptivo: Welcome не е валиден за текущата identity, ще се създаде нова сесия',
+        );
+        return false;
+      }
       debugPrint('Criptivo: joinDm failed: $e');
-      throw StateError('Неуспешно възстановяване на MLS сесията.');
+      return false;
     }
 
     final commits = await _db
@@ -167,6 +176,7 @@ class MlsChatService {
     }
 
     debugPrint('Criptivo: MLS session joined $conversationId');
+    return true;
   }
 
   Future<void> ensureSession({
@@ -186,20 +196,12 @@ class MlsChatService {
 
     if (await _tryLoadGroup(conversationId)) return;
 
-    final welcomeRow = await _db
-        .from('messages')
-        .select('id')
-        .eq('conversation_id', conversationId)
-        .eq('message_type', 'mls_welcome')
-        .order('created_at')
-        .limit(1)
-        .maybeSingle();
+    final joined = await ensureMlsSessionAsResponder(
+      conversationId: conversationId,
+    );
+    if (joined) return;
 
-    if (welcomeRow != null) {
-      await ensureMlsSessionAsResponder(conversationId: conversationId);
-      return;
-    }
-
+    // Welcome липсва или е невалиден за текущата identity → създай нова сесия
     await ensureMlsSessionAsInitiator(
       conversationId: conversationId,
       otherUserId: otherUserId,
@@ -223,10 +225,6 @@ class MlsChatService {
       conversationId: conversationId,
       plaintext: plaintext,
     );
-
-    // Group state вече се записва вътре в MlsService.encrypt
-    // Ако искаш допълнителна гаранция, можеш да го запишеш и тук,
-    // но в момента MlsEncryptResult няма groupStateJson поле.
 
     final inserted = await _db
         .from('messages')
@@ -281,7 +279,6 @@ class MlsChatService {
         messageB64: row['ciphertext'] as String,
       );
 
-      // Group state вече се записва вътре в MlsService.process
       if (result is MlsApplicationMessage) {
         return result.plaintext;
       }

@@ -98,6 +98,8 @@ class _ChatPageState extends State<ChatPage> {
   /// In-memory кеш (за текущата сесия).
   final Map<String, String> _plaintextCache = {};
 
+  bool _recoveryAttempted = false;
+
   static const _disappearOptions = <(String, int?)>[
     ('Изключено', null),
     ('30 секунди', 30),

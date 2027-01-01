@@ -278,7 +278,9 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                 }
               } catch (e) {
                 final msg = e.toString();
-                if (msg.contains('Message group ID differs')) {
+                if (msg.contains('Message group ID differs') &&
+                    !_recoveryAttempted) {
+                  _recoveryAttempted = true;
                   final oid = _otherUserId;
                   if (oid != null && oid.isNotEmpty) {
                     try {
@@ -295,6 +297,8 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                   } else {
                     plaintext = '[не може да се декриптира]';
                   }
+                } else if (msg.contains('Message group ID differs')) {
+                  plaintext = '[не може да се декриптира]';
                 } else if (msg.contains('forward secrecy') ||
                     msg.contains('too old') ||
                     msg.contains('Generation is too old') ||
@@ -304,7 +308,9 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                   await _cachePlaintext(idStr, plaintext);
                 } else {
                   plaintext = '[не може да се декриптира]';
-                  debugPrint('Realtime decrypt error: $e');
+                  if (!msg.contains('Group not found')) {
+                    debugPrint('Realtime decrypt error: $e');
+                  }
                 }
               }
             }
@@ -455,7 +461,9 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               }
             } catch (e) {
               final msg = e.toString();
-              if (msg.contains('Message group ID differs')) {
+              if (msg.contains('Message group ID differs') &&
+                  !_recoveryAttempted) {
+                _recoveryAttempted = true;
                 final oid = _otherUserId;
                 if (oid != null && oid.isNotEmpty) {
                   try {
@@ -472,6 +480,8 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                 } else {
                   plaintext = '[не може да се декриптира]';
                 }
+              } else if (msg.contains('Message group ID differs')) {
+                plaintext = '[не може да се декриптира]';
               } else if (msg.contains('forward secrecy') ||
                   msg.contains('too old') ||
                   msg.contains('Generation is too old') ||
@@ -481,7 +491,9 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                 await _cachePlaintext(id, plaintext);
               } else {
                 plaintext = '[не може да се декриптира]';
-                debugPrint('Quiet poll decrypt error: $e');
+                if (!msg.contains('Group not found')) {
+                  debugPrint('Quiet poll decrypt error: $e');
+                }
               }
             }
           }
@@ -595,7 +607,9 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
               }
             } catch (e) {
               final msg = e.toString();
-              if (msg.contains('Message group ID differs')) {
+              if (msg.contains('Message group ID differs') &&
+                  !_recoveryAttempted) {
+                _recoveryAttempted = true;
                 final oid = _otherUserId;
                 if (oid != null && oid.isNotEmpty) {
                   try {
@@ -612,6 +626,8 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                 } else {
                   plaintext = '[не може да се декриптира]';
                 }
+              } else if (msg.contains('Message group ID differs')) {
+                plaintext = '[не може да се декриптира]';
               } else if (msg.contains('forward secrecy') ||
                   msg.contains('too old') ||
                   msg.contains('signature failed') ||
@@ -620,7 +636,9 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                 await _cachePlaintext(id, plaintext);
               } else {
                 plaintext = '[не може да се декриптира]';
-                debugPrint('Decrypt error: $e');
+                if (!msg.contains('Group not found')) {
+                  debugPrint('Decrypt error: $e');
+                }
               }
             }
           }

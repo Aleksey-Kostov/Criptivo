@@ -15,8 +15,6 @@ class MlsChatService {
 
   String? get _myId => AuthService.currentUser?.id;
 
-  /// Увери се, че MLS identity е заредена в Rust runtime.
-  /// Ако няма в storage — опитва да създаде нова.
   Future<void> _ensureIdentityLoaded() async {
     if (MlsService.instance.isIdentityLoaded) return;
 
@@ -43,7 +41,6 @@ class MlsChatService {
     }
   }
 
-  /// Безопасно зареждане на group. Ако state-ът е повреден — изчиства го.
   Future<bool> _tryLoadGroup(String conversationId) async {
     final existing = await MlsSecureStorage.loadGroupState(conversationId);
     if (existing == null || existing.isEmpty) return false;
@@ -58,7 +55,6 @@ class MlsChatService {
     }
   }
 
-  /// Изчиства повредения group state и се опитва да възстанови сесията.
   Future<void> recoverFromCorruptedGroupState({
     required String conversationId,
     required String otherUserId,
@@ -73,7 +69,6 @@ class MlsChatService {
     );
   }
 
-  /// Alice: claim KP → createDm → запис welcome като системно съобщение.
   Future<void> ensureMlsSessionAsInitiator({
     required String conversationId,
     required String otherUserId,
@@ -123,7 +118,6 @@ class MlsChatService {
     debugPrint('Criptivo: MLS session created $conversationId');
   }
 
-  /// Bob: намира welcome, joinDm, process commit ако има.
   Future<void> ensureMlsSessionAsResponder({
     required String conversationId,
   }) async {
@@ -175,7 +169,6 @@ class MlsChatService {
     debugPrint('Criptivo: MLS session joined $conversationId');
   }
 
-  /// При отваряне на чат: local state → join ако има welcome → иначе create.
   Future<void> ensureSession({
     required String conversationId,
     required String otherUserId,
@@ -222,17 +215,18 @@ class MlsChatService {
 
     await _ensureIdentityLoaded();
 
-    // Опитай да заредиш групата. Ако не успее — ensureSession ще я създаде/възстанови.
     try {
       await MlsService.instance.ensureGroupLoaded(conversationId);
-    } catch (_) {
-      // Group не е заредена — нека ensureSession се погрижи
-    }
+    } catch (_) {}
 
     final enc = await MlsService.instance.encrypt(
       conversationId: conversationId,
       plaintext: plaintext,
     );
+
+    // Group state вече се записва вътре в MlsService.encrypt
+    // Ако искаш допълнителна гаранция, можеш да го запишеш и тук,
+    // но в момента MlsEncryptResult няма groupStateJson поле.
 
     final inserted = await _db
         .from('messages')
@@ -261,7 +255,6 @@ class MlsChatService {
     return Map<String, dynamic>.from(inserted);
   }
 
-  /// Decrypt един ред. Връща plaintext или null за welcome/commit / грешка.
   Future<String?> decryptRow(Map<String, dynamic> row) async {
     final type = row['message_type'] as String? ?? 'text';
     final version = row['crypto_version'] as String? ?? 'x25519';
@@ -279,21 +272,20 @@ class MlsChatService {
     await _ensureIdentityLoaded();
 
     try {
-      // Опитай да заредиш групата, ако не е заредена
       try {
         await MlsService.instance.ensureGroupLoaded(cid);
-      } catch (_) {
-        // Игнорираме — process ще хвърли ако няма group
-      }
+      } catch (_) {}
 
       final result = await MlsService.instance.process(
         conversationId: cid,
         messageB64: row['ciphertext'] as String,
       );
 
+      // Group state вече се записва вътре в MlsService.process
       if (result is MlsApplicationMessage) {
         return result.plaintext;
       }
+
       return null;
     } on MlsServiceException catch (e) {
       final msg = e.toString();

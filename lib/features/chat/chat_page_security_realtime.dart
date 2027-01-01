@@ -268,6 +268,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
                     theirPublicKeyBase64: theirKey,
                   );
                   plaintext = p ?? '';
+                  if (plaintext.isEmpty) plaintext = '[празно съобщение]';
                   if (!mounted) return;
                   if (_theirPublicKey != theirKey) return;
 
@@ -448,6 +449,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
           } else {
             try {
               plaintext = await _decryptRow(row, theirKey);
+              if (plaintext.isEmpty) plaintext = '[празно съобщение]';
               if (plaintext.isNotEmpty && !plaintext.startsWith('[')) {
                 await _cachePlaintext(id, plaintext);
               }
@@ -587,6 +589,7 @@ extension _ChatPageSecurityRealtime on _ChatPageState {
           } else {
             try {
               plaintext = await _decryptRow(row, theirKey);
+              if (plaintext.isEmpty) plaintext = '[празно съобщение]';
               if (plaintext.isNotEmpty && !plaintext.startsWith('[')) {
                 await _cachePlaintext(id, plaintext);
               }

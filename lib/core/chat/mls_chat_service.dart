@@ -267,7 +267,7 @@ class MlsChatService {
 
     await _ensureIdentityLoaded();
 
-    // Важно: преди decrypt опитай да осигуриш сесията (Welcome + Commits)
+    // Винаги се опитвай да възстановиш сесията преди decrypt
     try {
       final otherUserId = await _getOtherUserId(cid);
       if (otherUserId != null) {
@@ -301,7 +301,8 @@ class MlsChatService {
           msg.contains('No saved MLS group') ||
           msg.contains('Message group ID differs') ||
           msg.contains('MAC') ||
-          msg.contains('authentication')) {
+          msg.contains('authentication') ||
+          msg.contains('автентикация')) {
         return null;
       }
       debugPrint('decryptRow error: $e');

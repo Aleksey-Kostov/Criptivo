@@ -1,7 +1,8 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'core/crypto/secure_storage_recovery.dart';
 import 'core/supabase_config.dart';
 import 'core/theme/chat_background_style.dart';
 import 'core/theme/criptivo_theme.dart';
@@ -12,15 +13,17 @@ import 'src/rust/frb_generated.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Възстанови повредено secure storage (Windows) преди да се ползва
-  await SecureStorageRecovery.tryRecover();
+  try {
+    await Firebase.initializeApp();
+    debugPrint('Criptivo: Firebase initialized');
+  } catch (e) {
+    debugPrint('Criptivo: Firebase init failed: $e');
+  }
 
   try {
-    debugPrint('Criptivo: RustLib.init starting...');
-    await RustLib.init().timeout(const Duration(seconds: 8));
-    debugPrint('Criptivo: RustLib.init OK');
+    await RustLib.init();
   } catch (e) {
-    debugPrint('Criptivo: RustLib.init skipped: $e');
+    debugPrint('Criptivo: RustLib.init failed: $e');
   }
 
   await Supabase.initialize(
@@ -30,7 +33,31 @@ Future<void> main() async {
 
   await ChatBackgroundStyle.load();
 
+  _setupFcmToken();
+
   runApp(const CriptivoApp());
+}
+
+Future<void> _setupFcmToken() async {
+  try {
+    final messaging = FirebaseMessaging.instance;
+    await messaging.requestPermission();
+
+    final token = await messaging.getToken();
+    if (token == null) return;
+
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+
+    await Supabase.instance.client
+        .from('profiles')
+        .update({'fcm_token': token})
+        .eq('id', user.id);
+
+    debugPrint('Criptivo: FCM token saved');
+  } catch (e) {
+    debugPrint('Criptivo: FCM token setup failed: $e');
+  }
 }
 
 class CriptivoApp extends StatelessWidget {

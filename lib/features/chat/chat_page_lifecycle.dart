@@ -33,6 +33,10 @@ extension _ChatPageLifecycle on _ChatPageState {
       await _loadMessages();
       if (!mounted) return;
 
+      // Маркирай като доставени, после като прочетени
+      await ChatService.markMessagesAsDelivered(widget.conversationId);
+      if (!mounted) return;
+
       await ChatService.markMessagesAsRead(widget.conversationId);
       if (!mounted) return;
 

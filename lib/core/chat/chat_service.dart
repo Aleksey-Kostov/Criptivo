@@ -5,6 +5,8 @@ import '../crypto/message_crypto.dart';
 import '../crypto/mls_service.dart';
 import 'mls_chat_service.dart';
 
+import 'package:flutter/foundation.dart';
+
 class ChatService {
   static final _supabase = Supabase.instance.client;
 
@@ -288,7 +290,7 @@ class ChatService {
     final result = await _supabase
         .from('messages')
         .select(
-          'id, sender_id, ciphertext, nonce, created_at, read_at, expires_at, crypto_version, message_type',
+          'id, sender_id, ciphertext, nonce, created_at, read_at, delivered_at, expires_at, crypto_version, message_type',
         )
         .eq('conversation_id', conversationId)
         .or('is_deleted.eq.false,is_deleted.is.null')
@@ -342,7 +344,6 @@ class ChatService {
         return null;
       } on MlsServiceException catch (e) {
         final msg = e.toString();
-        // Forward secrecy или signature failure — съобщението не може да се декриптира
         if (msg.contains('forward secrecy') ||
             msg.contains('too old') ||
             msg.contains('Generation is too old') ||
@@ -367,6 +368,23 @@ class ChatService {
     );
   }
 
+  /// Маркира съобщенията на другия като доставени.
+  static Future<void> markMessagesAsDelivered(String conversationId) async {
+    final myId = _myId;
+    if (myId == null) return;
+
+    try {
+      await _supabase
+          .from('messages')
+          .update({'delivered_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('conversation_id', conversationId)
+          .neq('sender_id', myId)
+          .isFilter('delivered_at', null);
+    } catch (e) {
+      debugPrint('markMessagesAsDelivered error: $e');
+    }
+  }
+
   /// Маркира непрочетените съобщения от другия участник като прочетени.
   static Future<void> markMessagesAsRead(String conversationId) async {
     final myId = _myId;
@@ -380,8 +398,7 @@ class ChatService {
           .neq('sender_id', myId)
           .isFilter('read_at', null);
     } catch (e) {
-      // ignore: avoid_print
-      print('markMessagesAsRead error: $e');
+      debugPrint('markMessagesAsRead error: $e');
     }
   }
 
@@ -395,8 +412,7 @@ class ChatService {
           .lt('expires_at', DateTime.now().toUtc().toIso8601String())
           .or('is_deleted.eq.false,is_deleted.is.null');
     } catch (e) {
-      // ignore: avoid_print
-      print('purgeExpiredMessages error: $e');
+      debugPrint('purgeExpiredMessages error: $e');
     }
   }
 
@@ -414,8 +430,7 @@ class ChatService {
           .lt('created_at', cutoff.toIso8601String())
           .or('is_deleted.eq.false,is_deleted.is.null');
     } catch (e) {
-      // ignore: avoid_print
-      print('purgeOldControlMessages error: $e');
+      debugPrint('purgeOldControlMessages error: $e');
     }
   }
 }

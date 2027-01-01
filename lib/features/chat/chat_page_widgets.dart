@@ -50,6 +50,7 @@ extension _ChatPageWidgets on _ChatPageState {
     final time = _formatTime(msg['created_at']);
     final text = msg['text'] ?? '';
     final isRead = msg['read_at'] != null;
+    final isDelivered = msg['delivered_at'] != null;
     final media = msg['media'] as Map<String, dynamic>?;
     final reactions =
         (msg['reactions'] as List?)?.cast<Map<String, dynamic>>() ?? [];
@@ -198,11 +199,19 @@ extension _ChatPageWidgets on _ChatPageState {
                 if (isMe) ...[
                   const SizedBox(width: 4),
                   Icon(
-                    isRead ? Icons.done_all_rounded : Icons.done_rounded,
+                    isRead || isDelivered
+                        ? Icons.done_all_rounded
+                        : Icons.done_rounded,
                     size: 14,
                     color: isRead
                         ? CriptivoColors.neon
-                        : CriptivoColors.textSecondary.withValues(alpha: 0.7),
+                        : (isDelivered
+                              ? CriptivoColors.textSecondary.withValues(
+                                  alpha: 0.85,
+                                )
+                              : CriptivoColors.textSecondary.withValues(
+                                  alpha: 0.55,
+                                )),
                   ),
                 ],
               ],

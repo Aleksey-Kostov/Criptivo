@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "4102278664",
+    "project_id": "criptivo-5d97a",
+    "storage_bucket": "criptivo-5d97a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:4102278664:android:4b100d88b1308db8514bbd",
+        "android_client_info": {
+          "package_name": "com.example.criptivo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDsAU_kFnrxI4vsRSMYPaJS9j3w3u_4DLs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

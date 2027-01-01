@@ -72,7 +72,6 @@ class _HomePageState extends State<HomePage> {
         return;
       }
 
-      // Изчисти стари MLS control messages (welcome/commit) по-стари от 14 дни
       ChatService.purgeOldControlMessages();
 
       await _loadConversations();
@@ -87,10 +86,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Безопасно проверява локалния и сървърния публичен ключ.
-  ///
-  /// Не генерира нова идентичност и не презаписва автоматично
-  /// съществуващия сървърен публичен ключ.
   Future<KeySyncStatus> _forceSyncKey() async {
     if (_keySyncInProgress) {
       return _keySyncStatus;
@@ -304,9 +299,28 @@ class _HomePageState extends State<HomePage> {
 
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('$name реагира с $emoji'),
-                  backgroundColor: CriptivoColors.surfaceLight,
+                  content: Row(
+                    children: [
+                      const Text(
+                        'Ⰰ',
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: CriptivoColors.neon,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('$name реагира с $emoji')),
+                    ],
+                  ),
+                  backgroundColor: CriptivoColors.surface,
                   behavior: SnackBarBehavior.floating,
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: CriptivoColors.neon.withValues(alpha: 0.25),
+                    ),
+                  ),
                   duration: const Duration(seconds: 3),
                   action: conv == null
                       ? null
@@ -358,10 +372,49 @@ class _HomePageState extends State<HomePage> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Ново съобщение от $name'),
-        backgroundColor: CriptivoColors.surfaceLight,
+        content: Row(
+          children: [
+            const Text(
+              'Ⰰ',
+              style: TextStyle(
+                fontSize: 20,
+                color: CriptivoColors.neon,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const Text(
+                    'Ново съобщение',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CriptivoColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: CriptivoColors.surface,
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: CriptivoColors.neon.withValues(alpha: 0.3)),
+        ),
+        duration: const Duration(seconds: 4),
         action: conv == null
             ? null
             : SnackBarAction(
@@ -538,9 +591,28 @@ class _HomePageState extends State<HomePage> {
 
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Ново съобщение от $name'),
-                backgroundColor: CriptivoColors.surfaceLight,
+                content: Row(
+                  children: [
+                    const Text(
+                      'Ⰰ',
+                      style: TextStyle(
+                        fontSize: 18,
+                        color: CriptivoColors.neon,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Ново съобщение от $name')),
+                  ],
+                ),
+                backgroundColor: CriptivoColors.surface,
                 behavior: SnackBarBehavior.floating,
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: CriptivoColors.neon.withValues(alpha: 0.25),
+                  ),
+                ),
                 duration: const Duration(seconds: 3),
                 action: SnackBarAction(
                   label: 'Отвори',
